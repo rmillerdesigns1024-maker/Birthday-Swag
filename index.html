@@ -6,11 +6,18 @@
 <meta name="apple-mobile-web-app-capable" content="yes"/>
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
 <meta name="theme-color" content="#f59e0b"/>
-<title>Birthday Perks</title>
+<title>Birthday Swag · Birthday Perks</title>
+<meta name="description" content="Track family birthday rewards, source-checked offers and personal expiration dates without an account."/>
 <style>
   *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
   body{margin:0;padding:0;background:#fafafa;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;}
   select,input,button{font-family:inherit;}
+  input,select{font-size:16px!important;}
+  button{min-height:44px;touch-action:manipulation;}
+  button:focus-visible,input:focus-visible,select:focus-visible,a:focus-visible,[tabindex]:focus-visible{outline:3px solid #2563eb;outline-offset:3px;}
+  a{overflow-wrap:anywhere;}
+  input[type=date]{min-width:0;max-width:100%;}
+  @media (max-width:360px){.perk-actions,.toolbar{flex-wrap:wrap}.perk-actions button{min-width:44px;}}
 </style>
 </head>
 <body>
@@ -33,14 +40,14 @@ const store = {
 };
 
 const CATEGORIES = ["Food & Drink","Retail","Beauty","Entertainment","Travel","Health","Other"];
-const VALIDITY_OPTIONS = ["Day of birthday only","Week of birthday","Entire birth month","2 weeks prior","Custom / Unknown"];
+const VALIDITY_OPTIONS = ["Day of birthday only","Week of birthday","Entire birth month","2 weeks prior","Depends on membership tier","7 days from loading (confirm)","Custom / Unknown"];
 const catColors = {
   "Food & Drink":"#f97316","Retail":"#8b5cf6","Beauty":"#ec4899",
   "Entertainment":"#3b82f6","Travel":"#06b6d4","Health":"#10b981","Other":"#6b7280",
 };
 const AVATAR_COLORS = ["#f59e0b","#ec4899","#8b5cf6","#3b82f6","#10b981","#f97316","#06b6d4","#e11d48"];
 
-const DEFAULT_PERKS = [
+const LEGACY_PERKS = [
   {id:1,name:"Starbucks",category:"Food & Drink",perk:"Free drink of your choice",notes:"Must be a Rewards member",howToRedeem:"Reward appears automatically in app on your birthday",url:"starbucks.com",validity:"Day of birthday only"},
   {id:2,name:"Sephora",category:"Beauty",perk:"Free birthday gift (Beauty Insider)",notes:"Select in-store or online",howToRedeem:"Add to cart online or request at checkout in store",url:"sephora.com",validity:"Entire birth month"},
   {id:3,name:"Denny's",category:"Food & Drink",perk:"Free Grand Slam breakfast",notes:"Show valid ID",howToRedeem:"Walk in on your birthday and show ID",url:"dennys.com",validity:"Day of birthday only"},
@@ -51,17 +58,193 @@ const DEFAULT_PERKS = [
   {id:8,name:"Krispy Kreme",category:"Food & Drink",perk:"Free doughnut of your choice",notes:"Rewards members only",howToRedeem:"Show app or mention birthday at counter",url:"krispykreme.com",validity:"Day of birthday only"},
 ];
 
-function getDaysUntil(mmdd) {
-  if (!mmdd) return null;
-  const [m,d] = mmdd.split("-").map(Number);
-  const now = new Date(); now.setHours(0,0,0,0);
-  let t = new Date(now.getFullYear(),m-1,d);
-  if (t < now) t = new Date(now.getFullYear()+1,m-1,d);
-  return Math.ceil((t-now)/86400000);
+const DEFAULT_PERKS = [
+  {
+    "id": 1,
+    "name": "Starbucks",
+    "category": "Food & Drink",
+    "perk": "Birthday beverage or food reward",
+    "notes": "Join at least 7 days before your birthday, enter your birthday and complete one Star-earning transaction before your birthday each year. Green: birthday only; Gold: 7 days; Reserve: 30 days. Participating stores and exclusions apply.",
+    "howToRedeem": "Check your Rewards account on your birthday, then scan your member barcode or present your registered card.",
+    "url": "https://www.starbucks.com/terms/rewards",
+    "validity": "Depends on membership tier",
+    "checked": "2026-12-21",
+    "evidence": "Terms verified",
+    "purchase": "Prior qualifying transaction required"
+  },
+  {
+    "id": 2,
+    "name": "Sephora",
+    "category": "Beauty",
+    "perk": "Beauty Insider birthday gift",
+    "notes": "No purchase needed in a participating store; online redemption requires a $25 qualifying merchandise purchase. Gift options and availability vary.",
+    "howToRedeem": "Sign into Beauty Insider and redeem an available gift during your birthday month. Check current gift choices and online eligibility.",
+    "url": "https://www.sephora.com/beauty/birthday-gift",
+    "validity": "Entire birth month",
+    "checked": "2026-12-21",
+    "evidence": "Terms verified",
+    "purchase": "Free in store; $25 online"
+  },
+  {
+    "id": 3,
+    "name": "Denny's",
+    "category": "Food & Drink",
+    "perk": "Birthday reward (offer varies)",
+    "notes": "Current Rewards FAQ confirms a birthday gift but not the item, price or exact window; a Jan. 2026 company announcement advertised an Everyday Value Slam (not a guaranteed Grand Slam). Check your Booth Rewards offer.",
+    "howToRedeem": "Open your Denny's Rewards account and verify the current offer, expiry, purchase requirements and participating restaurant.",
+    "url": "https://dennys.com/faqs-frequently-asked-questions",
+    "validity": "Custom / Unknown",
+    "checked": "2026-12-21",
+    "evidence": "Birthday reward confirmed; details vary",
+    "purchase": "Check individual offer"
+  },
+  {
+    "id": 4,
+    "name": "IHOP",
+    "category": "Food & Drink",
+    "perk": "5 birthday PanCoins (redeemable for pancakes)",
+    "notes": "The current Rewards FAQ says 5 PanCoins arrive on the first day of your birthday month. Join free and enter your birthday. Check your Rewards Wallet for current redemption rules and expiry.",
+    "howToRedeem": "Select a reward in the Stack Market and present the coupon code or apply it at online checkout.",
+    "url": "https://www.ihop.com/en/rewards",
+    "validity": "Custom / Unknown",
+    "checked": "2026-12-21",
+    "evidence": "Birthday points verified",
+    "purchase": "Check selected reward terms"
+  },
+  {
+    "id": 5,
+    "name": "Baskin-Robbins",
+    "category": "Food & Drink",
+    "perk": "Check for a birthday offer",
+    "notes": "The current Rewards announcement confirms a separate free scoop after a first qualifying purchase, but I could not confirm the old birthday scoop or its window from current official terms. Do not count on it.",
+    "howToRedeem": "Check your Baskin-Robbins Rewards app or local shop for an actual birthday offer before making a trip.",
+    "url": "https://www.baskinrobbins.com/en",
+    "validity": "Custom / Unknown",
+    "checked": "2026-12-21",
+    "evidence": "Birthday offer not confirmed",
+    "purchase": "Unknown"
+  },
+  {
+    "id": 6,
+    "name": "Ulta Beauty",
+    "category": "Beauty",
+    "perk": "Ulta Beauty Rewards birthday gift",
+    "notes": "Birthday in profile and valid email or app required. No purchase required in store; online or pickup requires eligible merchandise subtotal over $0. Gift and coupon while supplies last.",
+    "howToRedeem": "Check the birthday gift email or app for the coupon and redeem in your birthday month.",
+    "url": "https://www.ulta.com/rewards/terms-and-conditions",
+    "validity": "Entire birth month",
+    "checked": "2026-12-21",
+    "evidence": "Terms verified",
+    "purchase": "Free in store; purchase online/pickup"
+  },
+  {
+    "id": 7,
+    "name": "Panera Bread",
+    "category": "Food & Drink",
+    "perk": "Birthday bakery treat or tier-specific reward",
+    "notes": "MyPanera birthday in account required. Current terms: a free bakery treat for base MyPanera; MyPanera+ or MyPanera+ Sip Club members may get a You Pick Two reward (up to $18). No purchase required for these rewards; delivery minimum and other conditions apply.",
+    "howToRedeem": "Select your loaded reward at checkout. Terms state 7 days after loading; confirm actual account expiry.",
+    "url": "https://www.panerabread.com/en-us/legal/terms-of-use.html",
+    "validity": "7 days from loading (confirm)",
+    "checked": "2026-12-21",
+    "evidence": "Terms verified",
+    "purchase": "No purchase for listed rewards; delivery minimum"
+  },
+  {
+    "id": 8,
+    "name": "Krispy Kreme",
+    "category": "Food & Drink",
+    "perk": "Birthday gift for Rewards members",
+    "notes": "Official Rewards page confirms a birthday gift but does not specify the item or redemption window. The separate welcome doughnut requires a purchase. Check the actual birthday offer.",
+    "howToRedeem": "Check the member account or app for your available birthday reward, expiration and any purchase requirements.",
+    "url": "https://www.krispykreme.com/rewards",
+    "validity": "Custom / Unknown",
+    "checked": "2026-12-21",
+    "evidence": "Birthday reward confirmed; details vary",
+    "purchase": "Check individual offer"
+  }
+];
+
+// Preserve custom edits and removals. Only untouched legacy seed cards are refreshed.
+function refreshLegacyPerks(saved) {
+  if (!Array.isArray(saved)) return DEFAULT_PERKS.map(p => ({...p}));
+  return saved.map(p => {
+    const old = LEGACY_PERKS.find(x => x.id === p.id);
+    const next = DEFAULT_PERKS.find(x => x.id === p.id);
+    return old && next && Object.keys(old).every(k => old[k] === p[k]) && !p.checked ? {...p,...next} : p;
+  });
 }
-function isBdayMonth(mmdd) {
-  if (!mmdd) return false;
-  return new Date().getMonth()+1 === parseInt(mmdd.split("-")[0]);
+const dayNumber = d => Math.floor(Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000);
+function birthdayForYear(mmdd,year) {
+  if (!/^\d{2}-\d{2}$/.test(mmdd || "")) return null;
+  const [m,d] = mmdd.split("-").map(Number);
+  const valid = new Date(2000,m-1,d);
+  if (valid.getMonth()!==m-1 || valid.getDate()!==d) return null;
+  return new Date(year,m-1,Math.min(d,new Date(year,m,0).getDate()));
+}
+function getDaysUntil(mmdd,now=new Date()) {
+  let next = birthdayForYear(mmdd,now.getFullYear());
+  if (!next) return null;
+  if (dayNumber(next)<dayNumber(now)) next=birthdayForYear(mmdd,now.getFullYear()+1);
+  return dayNumber(next)-dayNumber(now);
+}
+function isBdayMonth(mmdd,now=new Date()) {
+  const day=birthdayForYear(mmdd,now.getFullYear());
+  return !!day && day.getMonth()===now.getMonth();
+}
+function parseLocalDate(value) {
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(value || "")) return null;
+  const [y,m,d]=value.split("-").map(Number);
+  const dt=new Date(y,m-1,d);
+  return dt.getFullYear()===y && dt.getMonth()===m-1 && dt.getDate()===d ? dt : null;
+}
+function deadlineStatus(value,now=new Date()) {
+  const expiry=parseLocalDate(value);
+  if (!expiry) return null;
+  const days=dayNumber(expiry)-dayNumber(now);
+  return {days, label:days<0?"Past saved expiry":days===0?"Expires today":days===1?"Expires tomorrow":`Expires in ${days} days`};
+}
+function safeUrl(value) {
+  if (typeof value!=="string" || !value.trim()) return null;
+  try {
+    const raw=value.trim();
+    const url=new URL(/^[a-z][a-z0-9+.-]*:/i.test(raw)?raw:"https://"+raw);
+    return ["http:","https:"].includes(url.protocol) && url.hostname && !url.username && !url.password ? url.href : null;
+  } catch { return null; }
+}
+const userDeadlineKey=uid=>`bpt-deadlines-${uid}`;
+const localDateString=d=>[d.getFullYear(),String(d.getMonth()+1).padStart(2,"0"),String(d.getDate()).padStart(2,"0")].join("-");
+function prepDate(mmdd,now=new Date()) {
+  const n=getDaysUntil(mmdd,now);
+  if(n===null)return null;
+  const date=new Date(now.getFullYear(),now.getMonth(),now.getDate()+Math.max(0,n-30));
+  return localDateString(date);
+}
+function makeCalendarReminder(date,title,now=new Date()) {
+  const start=parseLocalDate(date);
+  if(!start)return null;
+  const end=new Date(start.getFullYear(),start.getMonth(),start.getDate()+1);
+  const compact=d=>localDateString(d).replaceAll("-","");
+  const escapeText=s=>String(s).replace(/\\/g,"\\\\").replace(/\r?\n/g,"\\n").replace(/;/g,"\\;").replace(/,/g,"\\,");
+  const summary=escapeText(title);
+  const stamp=now.toISOString().replace(/[-:]/g,"").replace(/\.\d{3}/,"");
+  const uid=compact(start)+"-"+Array.from(title).reduce((h,c)=>(Math.imul(h,31)+c.charCodeAt(0))>>>0,0)+"@birthday-swag";
+  return ["BEGIN:VCALENDAR","VERSION:2.0","PRODID:-//Birthday Swag//Local reminders//EN","CALSCALE:GREGORIAN","BEGIN:VEVENT","UID:"+uid,"DTSTAMP:"+stamp,"DTSTART;VALUE=DATE:"+compact(start),"DTEND;VALUE=DATE:"+compact(end),"SUMMARY:"+summary,"DESCRIPTION:Check your merchant account. Rewards and terms can change.","END:VEVENT","END:VCALENDAR",""].join("\r\n");
+}
+function exportCalendar(date,title) {
+  const body=makeCalendarReminder(date,title);
+  if(!body)return;
+  const link=document.createElement("a");
+  link.href=URL.createObjectURL(new Blob([body],{type:"text/calendar;charset=utf-8"}));
+  link.download="birthday-swag-reminder.ics";
+  link.click();
+  setTimeout(()=>URL.revokeObjectURL(link.href),1000);
+}
+function expiryReminderDate(value,now=new Date()) {
+  const expiry=parseLocalDate(value);
+  if(!expiry || dayNumber(expiry)<dayNumber(now))return null;
+  const due=new Date(expiry.getFullYear(),expiry.getMonth(),expiry.getDate()-3);
+  return localDateString(dayNumber(due)<dayNumber(now)?now:due);
 }
 function initials(name) {
   return name.trim().split(" ").map(w=>w[0]).join("").toUpperCase().slice(0,2);
@@ -70,13 +253,25 @@ function initials(name) {
 const inp = {width:"100%",padding:"10px 12px",borderRadius:8,border:"1px solid #d1d5db",fontSize:15,boxSizing:"border-box",marginBottom:12,background:"#fff"};
 const lbl = {fontWeight:600,fontSize:13,color:"#374151",display:"block",marginBottom:4};
 
+function BirthdayFields({value,onChange}) {
+  const [month,day] = (value||"").split("-");
+  const days = month ? new Date(2000,Number(month),0).getDate() : 31;
+  const updateMonth=v=>onChange(!v?"":day ? v+"-"+String(Math.min(Number(day),new Date(2000,Number(v),0).getDate())).padStart(2,"0") : v+"-");
+  return <div style={{display:"flex",gap:8,marginBottom:12}}>
+    <select aria-label="Birth month" style={{...inp,marginBottom:0,flex:1,width:"60%"}} value={month||""} onChange={e=>updateMonth(e.target.value)}><option value="">Month</option>{Array.from({length:12},(_,i)=><option key={i} value={String(i+1).padStart(2,"0")}>{new Date(2000,i,1).toLocaleString("en-US",{month:"long"})}</option>)}</select>
+    <select aria-label="Birth day" style={{...inp,marginBottom:0,flex:1,width:"40%"}} disabled={!month} value={day||""} onChange={e=>onChange(month+"-"+e.target.value)}><option value="">Day</option>{Array.from({length:days},(_,i)=><option key={i} value={String(i+1).padStart(2,"0")}>{i+1}</option>)}</select>
+  </div>;
+}
+function cleanBirthday(value) { return birthdayForYear(value,2000) ? value : ""; }
+
 function Modal({title,onClose,children}) {
+  useEffect(()=>{const onKey=e=>{if(e.key==="Escape")onClose()};document.addEventListener("keydown",onKey);return()=>document.removeEventListener("keydown",onKey)},[onClose]);
   return (
     <div style={{position:"fixed",inset:0,background:"rgba(0,0,0,0.5)",display:"flex",alignItems:"flex-end",zIndex:1000}} onClick={onClose}>
-      <div style={{background:"#fff",borderRadius:"20px 20px 0 0",padding:"20px 16px 36px",width:"100%",maxHeight:"92vh",overflowY:"auto",boxSizing:"border-box"}} onClick={e=>e.stopPropagation()}>
+      <div role="dialog" aria-modal="true" aria-label={title} style={{background:"#fff",borderRadius:"20px 20px 0 0",padding:"20px 16px max(36px, env(safe-area-inset-bottom))",width:"100%",maxWidth:480,maxHeight:"92dvh",overflowY:"auto",boxSizing:"border-box"}} onClick={e=>e.stopPropagation()}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:16}}>
           <span style={{fontWeight:700,fontSize:18}}>{title}</span>
-          <button onClick={onClose} style={{background:"#f3f4f6",border:"none",borderRadius:"50%",width:32,height:32,cursor:"pointer",fontSize:18}}>×</button>
+          <button aria-label="Close dialog" onClick={onClose} style={{background:"#f3f4f6",border:"none",borderRadius:"50%",width:32,height:32,cursor:"pointer",fontSize:18}}>×</button>
         </div>
         {children}
       </div>
@@ -119,12 +314,14 @@ function PerkForm({initial,onSave,onCancel}) {
   );
 }
 
-function PerkCard({perk,claimed,enrolled,onToggleClaim,onToggleEnroll,onEdit,onDelete}) {
+function PerkCard({perk,claimed,enrolled,deadline,onDeadline,onToggleClaim,onToggleEnroll,onEdit,onDelete}) {
   const [expanded,setExpanded] = useState(false);
   const color = catColors[perk.category]||"#6b7280";
+  const expiry = deadlineStatus(deadline);
+  const url = safeUrl(perk.url);
   return (
     <div style={{background:claimed?"#f9fafb":"#fff",border:`1px solid ${claimed?"#d1d5db":"#e5e7eb"}`,borderLeft:`4px solid ${color}`,borderRadius:12,marginBottom:10,opacity:claimed?0.75:1}}>
-      <div style={{padding:"12px 14px 0",cursor:"pointer"}} onClick={()=>setExpanded(e=>!e)}>
+      <div role="button" tabIndex={0} aria-expanded={expanded} aria-label={`Details for ${perk.name}`} style={{padding:"12px 14px 0",cursor:"pointer"}} onClick={()=>setExpanded(e=>!e)} onKeyDown={e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();setExpanded(v=>!v)}}}>
         <div style={{display:"flex",justifyContent:"space-between",alignItems:"flex-start"}}>
           <div style={{flex:1}}>
             <div style={{display:"flex",flexWrap:"wrap",alignItems:"center",gap:6}}>
@@ -134,7 +331,9 @@ function PerkCard({perk,claimed,enrolled,onToggleClaim,onToggleEnroll,onEdit,onD
               {claimed&&<span style={{background:"#dcfce7",color:"#16a34a",fontSize:11,fontWeight:600,padding:"2px 8px",borderRadius:20}}>✓ Claimed</span>}
             </div>
             <div style={{color:"#374151",fontSize:14,marginTop:4}}>🎁 {perk.perk}</div>
-            <div style={{color:"#9ca3af",fontSize:12,marginTop:2}}>⏱ {perk.validity||"Unknown window"}</div>
+            <div style={{color:"#4b5563",fontSize:12,marginTop:5}}>⏱ {perk.validity||"Unknown window"}</div>
+            <div style={{fontSize:12,marginTop:4,color:perk.evidence==="Terms verified"?"#166534":"#854d0e",fontWeight:600}}>{perk.evidence||"Personal / unchecked offer"}{perk.purchase?" · "+perk.purchase:""}</div>
+            {expiry&&!claimed&&<div style={{fontSize:12,marginTop:4,fontWeight:700,color:expiry.days<=3?"#b91c1c":"#374151"}}>{expiry.label}</div>}
           </div>
           <span style={{color:"#9ca3af",fontSize:16,paddingLeft:8}}>{expanded?"▲":"▼"}</span>
         </div>
@@ -143,18 +342,24 @@ function PerkCard({perk,claimed,enrolled,onToggleClaim,onToggleEnroll,onEdit,onD
         <div style={{padding:"10px 14px 4px",borderTop:"1px solid #f3f4f6",marginTop:10}}>
           {perk.howToRedeem&&<div style={{fontSize:13,color:"#374151",marginBottom:6}}>📋 <strong>How to redeem:</strong> {perk.howToRedeem}</div>}
           {perk.notes&&<div style={{fontSize:13,color:"#6b7280",marginBottom:6}}>📝 <strong>Notes:</strong> {perk.notes}</div>}
-          {perk.url&&<div style={{fontSize:13,marginBottom:6}}>🔗 <a href={`https://${perk.url.replace(/^https?:\/\//,"")}`} target="_blank" rel="noreferrer" style={{color:"#3b82f6"}}>{perk.url}</a></div>}
+          {url&&<div style={{fontSize:13,marginBottom:8}}>🔗 <a href={url} target="_blank" rel="noopener noreferrer" style={{color:"#1d4ed8"}}>Open {perk.checked?"official source":"saved website"} ↗</a>{perk.checked&&<span> · checked {perk.checked}</span>}</div>}
+          <label style={{display:"block",fontSize:13,fontWeight:600,marginTop:8}}>Expiry shown in your rewards app (optional)
+            <input type="date" aria-label={`Expiry date for ${perk.name}`} value={deadline||""} onChange={e=>onDeadline(perk.id,e.target.value)} style={{...inp,margin:"4px 0"}}/>
+          </label>
+          <div style={{fontSize:12,color:"#6b7280",marginBottom:6}}>Save the actual expiration date; reminders stay on this device.</div>
+          {deadline&&<div style={{display:"flex",gap:8,flexWrap:"wrap"}}><button onClick={()=>onDeadline(perk.id,"")} style={{border:"1px solid #d1d5db",background:"#fff",borderRadius:8,padding:"4px 10px"}}>Clear expiry</button>
+          {!claimed&&expiryReminderDate(deadline)&&<button onClick={()=>exportCalendar(expiryReminderDate(deadline),"Check "+perk.name+" birthday reward before expiry")} style={{border:"1px solid #d1d5db",background:"#fff",borderRadius:8,padding:"4px 10px"}}>Download calendar reminder</button>}</div>}
         </div>
       )}
-      <div style={{display:"flex",gap:8,padding:"10px 14px 12px"}}>
+      <div className="perk-actions" style={{display:"flex",gap:8,padding:"10px 14px 12px"}}>
         <button onClick={()=>onToggleEnroll(perk.id)} style={{flex:1,padding:"6px 0",borderRadius:8,border:"none",cursor:"pointer",background:enrolled?"#dcfce7":"#fef9c3",color:enrolled?"#15803d":"#92400e",fontWeight:600,fontSize:12}}>
           {enrolled?"✓ Enrolled":"+ Enroll"}
         </button>
         <button onClick={()=>onToggleClaim(perk.id)} style={{flex:1,padding:"6px 0",borderRadius:8,border:"none",cursor:"pointer",background:claimed?"#fee2e2":"#ede9fe",color:claimed?"#dc2626":"#7c3aed",fontWeight:600,fontSize:12}}>
           {claimed?"↩ Unclaim":"🎉 Claim"}
         </button>
-        <button onClick={()=>onEdit(perk)} style={{padding:"6px 10px",borderRadius:8,border:"1px solid #e5e7eb",background:"#f9fafb",cursor:"pointer",fontSize:13}}>✏️</button>
-        <button onClick={()=>onDelete(perk.id)} style={{padding:"6px 10px",borderRadius:8,border:"none",background:"#fee2e2",color:"#dc2626",cursor:"pointer",fontSize:13}}>🗑</button>
+        <button aria-label={`Edit ${perk.name}`} onClick={()=>onEdit(perk)} style={{padding:"6px 10px",borderRadius:8,border:"1px solid #e5e7eb",background:"#f9fafb",cursor:"pointer",fontSize:13}}>✏️</button>
+        <button aria-label={`Delete ${perk.name}`} onClick={()=>{if(window.confirm(`Remove ${perk.name} from the shared perk list?`))onDelete(perk.id)}} style={{padding:"6px 10px",borderRadius:8,border:"none",background:"#fee2e2",color:"#dc2626",cursor:"pointer",fontSize:13}}>🗑</button>
       </div>
     </div>
   );
@@ -168,9 +373,8 @@ function EditUserForm({user,onSave,onCancel,onReset}) {
     <div>
       <label style={lbl}>Name</label>
       <input style={inp} value={name} onChange={e=>setName(e.target.value)}/>
-      <label style={lbl}>Birthday</label>
-      <input type="date" style={inp} value={birthday?`2000-${birthday}`:""}
-        onChange={e=>setBirthday(e.target.value?e.target.value.slice(5):"")}/>
+      <label style={lbl}>Birthday (month and day only)</label>
+      <BirthdayFields value={birthday} onChange={setBirthday}/>
       <label style={lbl}>Profile Color</label>
       <div style={{display:"flex",gap:8,marginBottom:14,flexWrap:"wrap"}}>
         {AVATAR_COLORS.map((c,i)=>(
@@ -179,12 +383,12 @@ function EditUserForm({user,onSave,onCancel,onReset}) {
       </div>
       <div style={{background:"#fff7ed",border:"1px solid #fed7aa",borderRadius:10,padding:14,marginBottom:16}}>
         <div style={{fontWeight:700,fontSize:14,color:"#9a3412",marginBottom:6}}>🔄 Reset Birthday Year</div>
-        <p style={{fontSize:13,color:"#7c2d12",margin:"0 0 10px"}}>Clears all your claimed statuses for a fresh new birthday year.</p>
+        <p style={{fontSize:13,color:"#7c2d12",margin:"0 0 10px"}}>Clears this profile’s claimed statuses and saved expiry dates for a fresh new birthday year. Enrollment is preserved.</p>
         <button onClick={onReset} style={{width:"100%",padding:"10px 0",borderRadius:8,border:"none",background:"#f97316",color:"#fff",fontWeight:700,cursor:"pointer"}}>Reset My Claimed Statuses</button>
       </div>
       <div style={{display:"flex",gap:10}}>
         <button onClick={onCancel} style={{flex:1,padding:12,borderRadius:10,border:"1px solid #d1d5db",background:"#f9fafb",fontWeight:600,cursor:"pointer"}}>Cancel</button>
-        <button onClick={()=>name.trim()&&onSave({...user,name:name.trim(),birthday,colorIdx})} style={{flex:2,padding:12,borderRadius:10,border:"none",background:name.trim()?"#f59e0b":"#d1d5db",color:name.trim()?"#fff":"#9ca3af",fontWeight:700,cursor:"pointer",fontSize:15}}>Save</button>
+        <button disabled={!name.trim() || (!!birthday&&!cleanBirthday(birthday))} onClick={()=>name.trim()&&onSave({...user,name:name.trim(),birthday:cleanBirthday(birthday),colorIdx})} style={{flex:2,padding:12,borderRadius:10,border:"none",background:name.trim()?"#f59e0b":"#d1d5db",color:name.trim()?"#fff":"#9ca3af",fontWeight:700,cursor:"pointer",fontSize:15}}>Save</button>
       </div>
     </div>
   );
@@ -196,8 +400,8 @@ function UserScreen({users,onSelect,onAdd,onDeleteUser}) {
   const [birthday,setBirthday] = useState("");
   const [colorIdx,setColorIdx] = useState(0);
   const handleAdd = () => {
-    if (!name.trim()) return;
-    const mmdd = birthday?birthday.slice(5):"";
+    if (!name.trim() || (birthday&&!cleanBirthday(birthday))) return;
+    const mmdd = cleanBirthday(birthday);
     onAdd({id:Date.now().toString(),name:name.trim(),birthday:mmdd,colorIdx});
     setAdding(false);setName("");setBirthday("");setColorIdx(0);
   };
@@ -205,16 +409,17 @@ function UserScreen({users,onSelect,onAdd,onDeleteUser}) {
     <div style={{fontFamily:"-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif",background:"#fafafa",minHeight:"100vh",maxWidth:480,margin:"0 auto"}}>
       <div style={{background:"linear-gradient(135deg,#f59e0b,#ec4899)",padding:"48px 20px 28px",textAlign:"center",color:"#fff"}}>
         <div style={{fontSize:52}}>🎂</div>
-        <div style={{fontSize:26,fontWeight:800,marginTop:8}}>Birthday Perks</div>
+        <div style={{fontSize:26,fontWeight:800,marginTop:8}}>Birthday Swag</div>
         <div style={{fontSize:14,opacity:0.9,marginTop:4}}>Who's celebrating?</div>
+        <div style={{fontSize:12,marginTop:8}}>Track the family’s birthday perks together. No login or birth year needed.</div>
       </div>
       <div style={{padding:"20px 16px"}}>
         {users.length===0&&!adding&&<p style={{textAlign:"center",color:"#9ca3af",marginBottom:16}}>No profiles yet. Add one to get started!</p>}
-        {users.map(u=>{
+        {[...users].sort((a,b)=>(getDaysUntil(a.birthday)??999)-(getDaysUntil(b.birthday)??999)).map(u=>{
           const days=getDaysUntil(u.birthday);
           const bdMonth=isBdayMonth(u.birthday);
           return (
-            <div key={u.id} style={{display:"flex",alignItems:"center",gap:14,background:"#fff",borderRadius:14,padding:"14px",marginBottom:10,border:bdMonth?"2px solid #f59e0b":"1px solid #e5e7eb",cursor:"pointer"}} onClick={()=>onSelect(u)}>
+            <div key={u.id} style={{display:"flex",alignItems:"center",gap:14,background:"#fff",borderRadius:14,padding:"14px",marginBottom:10,border:bdMonth?"2px solid #f59e0b":"1px solid #e5e7eb",cursor:"pointer"}} role="button" tabIndex={0} aria-label={`Open ${u.name}`} onKeyDown={e=>{if(e.target===e.currentTarget&&(e.key==="Enter"||e.key===" ")){e.preventDefault();onSelect(u)}}} onClick={()=>onSelect(u)}>
               <div style={{width:48,height:48,borderRadius:"50%",background:AVATAR_COLORS[u.colorIdx??0],display:"flex",alignItems:"center",justifyContent:"center",color:"#fff",fontWeight:800,fontSize:18,flexShrink:0}}>{initials(u.name)}</div>
               <div style={{flex:1}}>
                 <div style={{fontWeight:700,fontSize:17}}>{u.name}</div>
@@ -223,7 +428,7 @@ function UserScreen({users,onSelect,onAdd,onDeleteUser}) {
                 </div>
               </div>
               {bdMonth&&<span style={{fontSize:20}}>🎉</span>}
-              <button onClick={e=>{e.stopPropagation();if(window.confirm(`Delete ${u.name}'s profile?`))onDeleteUser(u.id);}} style={{background:"#fee2e2",border:"none",borderRadius:8,padding:"6px 8px",cursor:"pointer",color:"#dc2626",fontSize:13}}>🗑</button>
+              <button aria-label={`Delete ${u.name} profile`} onClick={e=>{e.stopPropagation();if(window.confirm(`Delete ${u.name}'s profile?`))onDeleteUser(u.id);}} style={{background:"#fee2e2",border:"none",borderRadius:8,padding:"6px 8px",cursor:"pointer",color:"#dc2626",fontSize:13}}>🗑</button>
             </div>
           );
         })}
@@ -231,8 +436,8 @@ function UserScreen({users,onSelect,onAdd,onDeleteUser}) {
           <div style={{background:"#fff",borderRadius:14,padding:16,border:"1px solid #e5e7eb",marginBottom:10}}>
             <label style={lbl}>Name *</label>
             <input style={inp} value={name} onChange={e=>setName(e.target.value)} placeholder="Enter your name" autoFocus/>
-            <label style={lbl}>Birthday</label>
-            <input type="date" style={inp} value={birthday?`2000-${birthday}`:""} onChange={e=>setBirthday(e.target.value?e.target.value.slice(5):"")}/>
+            <label style={lbl}>Birthday (month and day only)</label>
+            <BirthdayFields value={birthday} onChange={setBirthday}/>
             <label style={lbl}>Profile Color</label>
             <div style={{display:"flex",gap:8,marginBottom:12,flexWrap:"wrap"}}>
               {AVATAR_COLORS.map((c,i)=>(
@@ -241,7 +446,7 @@ function UserScreen({users,onSelect,onAdd,onDeleteUser}) {
             </div>
             <div style={{display:"flex",gap:10}}>
               <button onClick={()=>setAdding(false)} style={{flex:1,padding:11,borderRadius:10,border:"1px solid #d1d5db",background:"#f9fafb",fontWeight:600,cursor:"pointer"}}>Cancel</button>
-              <button onClick={handleAdd} style={{flex:2,padding:11,borderRadius:10,border:"none",background:name.trim()?"#f59e0b":"#d1d5db",color:name.trim()?"#fff":"#9ca3af",fontWeight:700,cursor:"pointer",fontSize:15}}>Create Profile</button>
+              <button disabled={!name.trim() || (!!birthday&&!cleanBirthday(birthday))} onClick={handleAdd} style={{flex:2,padding:11,borderRadius:10,border:"none",background:name.trim()?"#f59e0b":"#d1d5db",color:name.trim()?"#fff":"#9ca3af",fontWeight:700,cursor:"pointer",fontSize:15}}>Create Profile</button>
             </div>
           </div>
         ):(
@@ -249,6 +454,7 @@ function UserScreen({users,onSelect,onAdd,onDeleteUser}) {
             + Add New Person
           </button>
         )}
+        <p style={{fontSize:12,color:"#4b5563",textAlign:"center",lineHeight:1.5}}>Use a nickname if you like. Profiles, reward tracking and expiry dates are saved only in this browser. Clearing browser data removes them. Merchant sites have their own terms and privacy policies.</p>
       </div>
     </div>
   );
@@ -256,10 +462,11 @@ function UserScreen({users,onSelect,onAdd,onDeleteUser}) {
 
 function App() {
   const [users,setUsers] = useState(()=>store.get(USERS_KEY)||[]);
-  const [perks,setPerks] = useState(()=>store.get(PERKS_KEY)||DEFAULT_PERKS);
+  const [perks,setPerks] = useState(()=>refreshLegacyPerks(store.get(PERKS_KEY)));
   const [activeUser,setActiveUser] = useState(null);
   const [claimed,setClaimed] = useState({});
   const [enrolled,setEnrolled] = useState({});
+  const [deadlines,setDeadlines] = useState({});
   const [filter,setFilter] = useState("All");
   const [showClaimed,setShowClaimed] = useState(true);
   const [showEnrolledOnly,setShowEnrolledOnly] = useState(false);
@@ -275,20 +482,23 @@ function App() {
     setActiveUser(u);
     setClaimed(store.get(userClaimedKey(u.id))||{});
     setEnrolled(store.get(userEnrolledKey(u.id))||{});
+    setDeadlines(store.get(userDeadlineKey(u.id))||{});
+    setFilter("All");setSearch("");setShowClaimed(true);setShowEnrolledOnly(false);
   };
 
   const saveClaimed = (next) => { setClaimed(next); store.set(userClaimedKey(activeUser.id),next); };
   const saveEnrolled = (next) => { setEnrolled(next); store.set(userEnrolledKey(activeUser.id),next); };
+  const setDeadline=(pid,date)=>{if(date&&!parseLocalDate(date))return;const next={...deadlines};if(date)next[pid]=date;else delete next[pid];setDeadlines(next);store.set(userDeadlineKey(activeUser.id),next)};
   const toggleClaim = (pid) => saveClaimed({...claimed,[pid]:!claimed[pid]});
   const toggleEnroll = (pid) => saveEnrolled({...enrolled,[pid]:!enrolled[pid]});
 
   const addUser = (u) => { setUsers(us=>[...us,u]); selectUser(u); };
-  const deleteUser = (uid) => { setUsers(us=>us.filter(u=>u.id!==uid)); store.del(userClaimedKey(uid)); store.del(userEnrolledKey(uid)); };
+  const deleteUser = (uid) => { setUsers(us=>us.filter(u=>u.id!==uid)); store.del(userClaimedKey(uid)); store.del(userEnrolledKey(uid)); store.del(userDeadlineKey(uid)); };
   const updateUser = (u) => { setUsers(us=>us.map(x=>x.id===u.id?u:x)); setActiveUser(u); setEditUser(false); };
-  const resetClaimed = () => saveClaimed({});
+  const resetClaimed = () => {if(window.confirm("Reset this person’s claimed statuses and saved expiry dates for the new birthday year? Enrollment stays unchanged.")){saveClaimed({});setDeadlines({});store.set(userDeadlineKey(activeUser.id),{});}};
 
   const savePerk = (p) => {
-    if (p.id) setPerks(ps=>ps.map(x=>x.id===p.id?p:x));
+    if (p.id) setPerks(ps=>ps.map(x=>{if(x.id!==p.id)return x;const altered=["name","category","perk","notes","howToRedeem","url","validity"].some(k=>x[k]!==p[k]);return altered?{...p,checked:null,evidence:null,purchase:null}:p;}));
     else setPerks(ps=>[...ps,{...p,id:Date.now()}]);
     setShowAdd(false); setEditPerk(null);
   };
@@ -300,6 +510,10 @@ function App() {
   const bdMonth = isBdayMonth(activeUser.birthday);
   const unclaimedCount = perks.filter(p=>!claimed[p.id]).length;
   const enrolledCount = perks.filter(p=>enrolled[p.id]).length;
+  const expiring=perks.filter(p=>!claimed[p.id] && deadlineStatus(deadlines[p.id])?.days>=0 && deadlineStatus(deadlines[p.id])?.days<=7).sort((a,b)=>deadlineStatus(deadlines[a.id]).days-deadlineStatus(deadlines[b.id]).days);
+  const expired=perks.filter(p=>!claimed[p.id] && deadlineStatus(deadlines[p.id])?.days<0);
+  const prep=days!==null && days<=30;
+
 
   const visible = perks.filter(p=>{
     if (!showClaimed&&claimed[p.id]) return false;
@@ -309,7 +523,8 @@ function App() {
     return true;
   }).sort((a,b)=>{
     if (!!claimed[a.id]!==!!claimed[b.id]) return claimed[a.id]?1:-1;
-    return a.name.localeCompare(b.name);
+    const due=p=>{const n=deadlineStatus(deadlines[p.id])?.days;return n!==undefined&&n>=0?n:99999;};
+    return due(a)-due(b)||a.name.localeCompare(b.name);
   });
 
   return (
@@ -323,7 +538,7 @@ function App() {
               {activeUser.birthday?(days===0?"🎉 Happy Birthday!":bdMonth?"🎂 It's your birthday month!":`🎁 Birthday in ${days} day${days!==1?"s":""}`):"Set your birthday in profile"}
             </div>
           </div>
-          <button onClick={()=>setEditUser(true)} style={{background:"rgba(255,255,255,0.2)",border:"none",borderRadius:8,padding:"6px 10px",color:"#fff",fontWeight:700,cursor:"pointer",fontSize:13}}>⚙️</button>
+          <button aria-label="Edit profile" onClick={()=>setEditUser(true)} style={{background:"rgba(255,255,255,0.2)",border:"none",borderRadius:8,padding:"6px 10px",color:"#fff",fontWeight:700,cursor:"pointer",fontSize:13}}>⚙️</button>
         </div>
         <div style={{display:"flex",gap:8,marginBottom:12}}>
           {[{label:"Enrolled",val:enrolledCount},{label:"Unclaimed",val:unclaimedCount},{label:"Total",val:perks.length}].map(s=>(
@@ -333,17 +548,27 @@ function App() {
             </div>
           ))}
         </div>
-        <input value={search} onChange={e=>setSearch(e.target.value)} placeholder="🔍  Search perks…"
+        <input aria-label="Search perks" value={search} onChange={e=>setSearch(e.target.value)} placeholder="🔍  Search perks…"
           style={{width:"100%",padding:"10px 14px",borderRadius:10,border:"none",fontSize:15,boxSizing:"border-box",background:"rgba(255,255,255,0.92)"}}/>
       </div>
 
+      <section aria-label="Birthday reminders" style={{margin:"12px 16px 0",padding:14,borderRadius:12,border:"1px solid #fcd34d",background:"#fffbeb"}}>
+        <div style={{fontWeight:800,color:"#92400e",fontSize:15}}>Your reminder list</div>
+        {expiring.map(p=><div key={p.id} style={{fontSize:14,marginTop:7,color:"#991b1b"}}>{p.name} · {deadlineStatus(deadlines[p.id]).label}</div>)}
+        {expired.length>0&&<div style={{fontSize:13,marginTop:7}}>{expired.length} saved expiry date{expired.length===1?" has":"s have"} passed. Check the reward app before marking claimed.</div>}
+        {prep&&<div style={{fontSize:13,marginTop:7}}>Birthday {days===0?"today":`in ${days} day${days===1?"":"s"}`}. Review enrollment and qualifying purchase rules now. Starbucks requires enrollment at least 7 days before the birthday and a prior Star-earning transaction.</div>}
+        {bdMonth&&<div style={{fontSize:13,marginTop:7}}>Birthday month: check your enrolled rewards. Confirm the actual expiry in each merchant app and save it below.</div>}
+        {!prep&&!bdMonth&&!expiring.length&&!expired.length&&<div style={{fontSize:13,marginTop:7}}>Add expiry dates from merchant apps to flag rewards due within 7 days.</div>}
+        {prepDate(activeUser.birthday)&&<button onClick={()=>exportCalendar(prepDate(activeUser.birthday),"Review birthday reward enrollment")} style={{background:"#fff",border:"1px solid #d97706",borderRadius:8,padding:"5px 12px",marginTop:9,fontWeight:600}}>Download birthday prep reminder</button>}
+        <div style={{fontSize:12,color:"#6b7280",marginTop:7}}>Reminders appear when you open this page. Downloads are calendar event files for you to import; no notifications are sent by this app. Offer details can change; verify before you go.</div>
+      </section>
       <div style={{display:"flex",gap:8,padding:"12px 16px 4px",overflowX:"auto",scrollbarWidth:"none"}}>
         {["All",...CATEGORIES].map(c=>(
           <button key={c} onClick={()=>setFilter(c)} style={{whiteSpace:"nowrap",padding:"6px 14px",borderRadius:20,border:"none",cursor:"pointer",fontSize:13,fontWeight:600,background:filter===c?"#f59e0b":"#e5e7eb",color:filter===c?"#fff":"#374151"}}>{c}</button>
         ))}
       </div>
 
-      <div style={{display:"flex",gap:8,padding:"8px 16px 4px"}}>
+      <div className="toolbar" style={{display:"flex",gap:8,padding:"8px 16px 4px"}}>
         <button onClick={()=>setShowClaimed(v=>!v)} style={{padding:"5px 12px",borderRadius:20,border:"1px solid #d1d5db",background:showClaimed?"#f0fdf4":"#f9fafb",color:showClaimed?"#16a34a":"#6b7280",fontSize:12,fontWeight:600,cursor:"pointer"}}>
           {showClaimed?"✓ Showing claimed":"○ Hiding claimed"}
         </button>
@@ -357,13 +582,13 @@ function App() {
         {visible.length===0?(
           <div style={{textAlign:"center",color:"#9ca3af",marginTop:40,fontSize:15}}>No perks found.<br/><span style={{fontSize:13}}>Tap + to add one!</span></div>
         ):visible.map(p=>(
-          <PerkCard key={p.id} perk={p} claimed={!!claimed[p.id]} enrolled={!!enrolled[p.id]}
+          <PerkCard key={p.id} perk={p} claimed={!!claimed[p.id]} enrolled={!!enrolled[p.id]} deadline={deadlines[p.id]} onDeadline={setDeadline}
             onToggleClaim={toggleClaim} onToggleEnroll={toggleEnroll}
             onEdit={setEditPerk} onDelete={deletePerk}/>
         ))}
       </div>
 
-      <button onClick={()=>setShowAdd(true)} style={{position:"fixed",bottom:24,right:24,width:56,height:56,borderRadius:"50%",border:"none",background:"linear-gradient(135deg,#f59e0b,#ec4899)",color:"#fff",fontSize:28,cursor:"pointer",boxShadow:"0 4px 16px rgba(0,0,0,0.2)",display:"flex",alignItems:"center",justifyContent:"center"}}>+</button>
+      <button aria-label="Add perk" onClick={()=>setShowAdd(true)} style={{position:"fixed",bottom:"max(24px, env(safe-area-inset-bottom))",right:"max(24px, env(safe-area-inset-right))",width:56,height:56,borderRadius:"50%",border:"none",background:"linear-gradient(135deg,#f59e0b,#ec4899)",color:"#fff",fontSize:28,cursor:"pointer",boxShadow:"0 4px 16px rgba(0,0,0,0.2)",display:"flex",alignItems:"center",justifyContent:"center"}}>+</button>
 
       {showAdd&&<Modal title="Add Birthday Perk" onClose={()=>setShowAdd(false)}><PerkForm onSave={savePerk} onCancel={()=>setShowAdd(false)}/></Modal>}
       {editPerk&&<Modal title="Edit Perk" onClose={()=>setEditPerk(null)}><PerkForm initial={editPerk} onSave={savePerk} onCancel={()=>setEditPerk(null)}/></Modal>}
