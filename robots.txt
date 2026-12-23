@@ -1,0 +1,3 @@
+User-agent: *
+Allow: /
+Sitemap: https://birthday-swag.netlify.app/sitemap.xml
